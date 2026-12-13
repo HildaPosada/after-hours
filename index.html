@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12201f">
+<title>After Hours · The Vanishing Lens</title>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="shell masthead-inner">
+    <a class="brand" href="#top"><span aria-hidden="true">✦</span> AFTER HOURS</a>
+    <div class="masthead-actions"><span class="case-id">THE VANISHING LENS</span><button class="reset" id="reset" type="button">Restart case</button></div>
+  </div>
+</header>
+<main class="shell" id="top">
+  <section class="hero" aria-labelledby="case-title">
+    <div class="hero-copy">
+      <p class="eyebrow"><span></span> Meridian Observatory <span class="divider">/</span> 22:18</p>
+      <h1 id="case-title">The Vanishing<br><em>Lens.</em></h1>
+      <p class="premise">The Meridian Lens is gone. Three people were inside when the storm hit, and their stories don’t line up.</p>
+      <a class="primary" href="#case-board">Investigate the case <span aria-hidden="true">↓</span></a>
+    </div>
+  </section>
+  <section class="board" id="case-board" aria-labelledby="board-title">
+    <div class="board-head">
+      <div><h2 id="board-title">The case board</h2><p>Interview the witnesses. Check the records. Decide what happened.</p></div>
+      <p class="progress" id="progress" role="status"></p>
+    </div>
+    <div class="workbench">
+      <section class="directory" aria-labelledby="witness-title">
+        <h3 id="witness-title">Witnesses</h3>
+        <div id="witnesses" class="card-list"></div>
+        <h3 id="evidence-title">Evidence</h3>
+        <div id="evidence" class="card-list" aria-labelledby="evidence-title"></div>
+      </section>
+      <div class="desk">
+        <section class="dossier" id="dossier" aria-label="Selected case file"></section>
+        <section class="verdict" aria-labelledby="verdict-title">
+          <h3 id="verdict-title">Make your case</h3>
+          <p>Pick who moved the lens and why. Pin the records that support both conclusions.</p>
+          <div id="pins" class="pins" aria-live="polite"></div>
+          <form id="verdict-form">
+            <div class="verdict-fields">
+              <label>Who moved the lens?
+                <select id="suspect" name="suspect" required>
+                  <option value="">Choose a witness</option>
+                  <option value="mara">Mara Vale</option><option value="eli">Eli Mercer</option><option value="nora">Nora Finch</option>
+                </select>
+              </label>
+              <label>Why did they move it?
+                <select id="motive" name="motive" required>
+                  <option value="">Choose a motive</option>
+                  <option value="sale">To sell it</option><option value="repair">To protect it from a leak</option><option value="photo">To photograph it privately</option>
+                </select>
+              </label>
+            </div>
+            <div class="submit-row"><button class="primary" type="submit">Submit verdict <span aria-hidden="true">→</span></button><span id="verdict-hint"></span></div>
+            <div id="result" role="status" tabindex="-1"></div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="shell footer"><span>After Hours</span><span>An original browser mystery</span></footer>
+</body>
+</html>
