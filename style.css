@@ -99,3 +99,29 @@ select {min-width:0;width:100%;border:1px solid #63746a;border-radius:6px;backgr
 }
 @media(max-width:405px) {.verdict-fields{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce) {html{scroll-behavior:auto}}
+.case-select {display:flex;flex-wrap:wrap;gap:7px;margin:0 0 15px}
+.case-select button {min-height:42px;padding:7px 12px;background:var(--panel-deep);border:1px solid var(--line);border-radius:6px;font-size:.84rem}
+.case-select button[aria-current=true] {border-color:var(--accent);color:var(--accent)}
+.case-locked {display:block;color:var(--muted);font-size:.7rem}
+.follow-up,.challenge {margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.follow-up h4,.challenge h4 {margin:0 0 8px;font-size:.92rem;color:var(--green)}
+.prompt-list {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.prompt-list button,.unlock {background:#263a33;color:var(--green);border:1px solid #728979;border-radius:6px;padding:7px 10px;font-size:.8rem}
+.question-row,.challenge-row {display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+.question-row input,.challenge select {width:100%;min-width:0;background:var(--panel-deep);border:1px solid #63746a;color:var(--ink);border-radius:6px;padding:9px;font:inherit}
+.question-row label,.challenge-row label {flex:1 1 190px}
+.interview-action {min-height:41px}
+.model-switch {background:transparent;border:0;color:var(--green);font-size:.8rem;text-decoration:underline;text-underline-offset:3px;padding:7px 0}
+.reply-output:not(:empty),.challenge-output:not(:empty) {background:#21362e;border-left:3px solid var(--green);padding:8px 11px;margin-top:9px;color:var(--ink);line-height:1.45}
+.challenge-output .unlock {display:block;margin-top:9px}
+.model-switch {display:flex;align-items:center;gap:6px;text-decoration:none}
+.model-switch input {accent-color:var(--accent)}
+.dossier audio {max-width:100%;height:38px;margin-top:4px}
+.next-case {display:block;margin-top:12px}
+.map {margin:0 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.map summary {cursor:pointer;font-size:.86rem;color:var(--green)}
+.map-body {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:8px}
+.map-body canvas {width:100%;height:auto;display:block;border-radius:6px}
+#map-view {width:min(100%, 520px)}
+#map-legend {font-size:.82rem;color:var(--muted);line-height:1.6;margin:0;padding-left:1.45rem}
+#map-legend li::marker {color:var(--accent)}
