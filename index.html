@@ -1,70 +1,27 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#12201f">
-<title>After Hours · The Vanishing Lens</title>
-<link rel="stylesheet" href="style.css">
-<script src="cases.js" defer></script>
-<script src="game.js" defer></script>
-<script src="map.js" defer></script>
-</head>
-<body>
-<header class="masthead">
-  <div class="shell masthead-inner">
-    <a class="brand" href="#top"><span aria-hidden="true">✦</span> AFTER HOURS</a>
-    <div class="masthead-actions"><span class="case-id" id="case-id">THE VANISHING LENS</span><button class="reset" id="sound" type="button" aria-pressed="false">Sound off</button><button class="reset" id="reset" type="button">Restart case</button></div>
-  </div>
-</header>
-<main class="shell" id="top">
-  <section class="hero" aria-labelledby="case-title">
-    <div class="hero-copy">
-      <p class="eyebrow"><span></span> Meridian Observatory <span class="divider">/</span> <time id="case-time">22:18</time></p>
-      <h1 id="case-title">The Vanishing<br><em>Lens.</em></h1>
-      <p class="premise" id="premise">The Meridian Lens is gone. Three people were inside when the storm hit, and their stories don’t line up.</p>
-      <a class="primary" href="#case-board">Investigate the case <span aria-hidden="true">↓</span></a>
-    </div>
-  </section>
-  <section class="board" id="case-board" aria-labelledby="board-title">
-    <div class="board-head">
-      <div><h2 id="board-title">The case board</h2><p>Interview the witnesses. Check the records. Decide what happened.</p></div>
-      <p class="progress" id="progress" role="status"></p>
-    </div>
-    <nav class="case-select" id="case-select" aria-label="Choose a case"></nav>
-    <details class="map">
-      <summary>Observatory floor plan</summary>
-      <div class="map-body">
-        <div id="map-view" aria-hidden="true"></div>
-        <ol id="map-legend"></ol>
-      </div>
-    </details>
-    <div class="workbench">
-      <section class="directory" aria-labelledby="witness-title">
-        <h3 id="witness-title">Witnesses</h3>
-        <div id="witnesses" class="card-list"></div>
-        <h3 id="evidence-title">Evidence</h3>
-        <div id="evidence" class="card-list" aria-labelledby="evidence-title"></div>
-      </section>
-      <div class="desk">
-        <section class="dossier" id="dossier" aria-label="Selected case file"></section>
-        <section class="verdict" aria-labelledby="verdict-title">
-          <h3 id="verdict-title">Make your case</h3>
-          <p>Support your verdict with the records you pinned during the investigation.</p>
-          <div id="pins" class="pins" aria-live="polite"></div>
-          <form id="verdict-form">
-            <div class="verdict-fields">
-              <label><span id="suspect-label">Who moved the lens?</span><select id="suspect" required></select></label>
-              <label><span id="motive-label">Why did they move it?</span><select id="motive" required></select></label>
-            </div>
-            <div class="submit-row"><button class="primary" type="submit">Submit verdict <span aria-hidden="true">→</span></button><span id="verdict-hint"></span></div>
-            <div id="result" role="status" tabindex="-1"></div>
-          </form>
-        </section>
-      </div>
-    </div>
-  </section>
-</main>
-<footer class="shell footer"><span>After Hours</span><span>An original browser mystery</span></footer>
-</body>
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>After Hours • Director’s Cut</title>
+  <link href="style.css" rel="stylesheet" />
+  <body>
+    <div id="stage"></div>
+    <div id="rain"></div>
+    <div id="light"></div>
+    <header>
+      <button onclick="home()" class="brand">◈ &nbsp; AFTER HOURS</button
+      ><small>MERIDIAN OBSERVATORY</small
+      ><button id="sound" onclick="toggleSound()">♫ Sound off</button>
+    </header>
+    <main></main>
+    <footer></footer>
+    <dialog></dialog>
+    <div role="status" id="toast"></div>
+    <script src="cases.js"></script>
+    <script src="voices.js"></script>
+    <script src="extra.js"></script>
+    <script src="sound.js"></script>
+    <script src="game.js"></script>
+  </body>
 </html>

@@ -1,402 +1,747 @@
-const byId = id => document.getElementById(id);
-const storageKey = 'after-hours-cases-v2';
-const fresh = () => ({read: [], pinned: [], active: '', suspect: '', motive: '', challenged: false, solved: false});
-const dossier = byId('dossier');
-const result = byId('result');
-const form = byId('verdict-form');
-const suspect = byId('suspect');
-const motive = byId('motive');
-const submit = form.querySelector('button[type="submit"]');
-
-function normalize(value, mystery) {
-  const saved = value || {};
-  const challenged = saved.challenged === true || saved.solved === true;
-  const hidden = mystery.witnesses.find(entry => entry.challenge).challenge.unlock;
-  const available = mystery.evidence.filter(entry => challenged || entry.id !== hidden);
-  const entries = [...mystery.witnesses, ...available];
-  const read = entries.filter(entry => saved.read?.includes?.(entry.id)).map(entry => entry.id);
-  return {
-    ...fresh(), ...saved, challenged, read,
-    solved: saved.solved === true,
-    active: read.includes(saved.active) ? saved.active : '',
-    pinned: available.filter(entry => read.includes(entry.id) && saved.pinned?.includes?.(entry.id)).map(entry => entry.id)
-  };
+let cloud = false;
+if (location.port === "8798")
+  fetch("/config")
+    .then((r) => r.text())
+    .then((v) => (cloud = v === "yes"))
+    .catch(() => {});
+function reaction(w, index) {
+  return Object.keys(extra[w.id])[index];
 }
-
-function restore() {
-  let saved = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(storageKey)) || {
-      lens: JSON.parse(localStorage.getItem('after-hours-vanishing-lens-v1'))
-    };
-  } catch {
-    // The game works with browser storage disabled.
-  }
-  const lens = normalize(saved.lens, cases[0]);
-  const secondUnlocked = saved.secondUnlocked === true || lens.solved;
-  return {
-    lens, signal: normalize(saved.signal, cases[1]), secondUnlocked,
-    active: secondUnlocked && saved.active === 'signal' ? 'signal' : 'lens',
-    sound: saved.sound === true
-  };
+function readLine(w, line) {
+  speak(voices[w.id][line] || extra[w.id][line]);
 }
-const notebook = restore();
-let current = cases.find(mystery => mystery.id === notebook.active);
-let state = notebook[current.id];
+const $ = (q) => document.querySelector(q),
+  main = $("main"),
+  foot = $("footer"),
+  dlg = $("dialog"),
+  stage = $("#stage");
+const today = () => Math.floor(Date.now() / 86400000),
+  rooms = ["Rotunda", "Control room", "Archives"];
+let c,
+  s,
+  key,
+  pick = -1,
+  timer,
+  seq = 0,
+  modelPromise,
+  vectors = new Map();
+const btn = (title, action, cls = "") =>
+  '<button class="' + cls + '" onclick="' + action + '">' + title + "</button>";
+const face = (w, cls = "") =>
+  '<span class="portrait ' + w.id + " " + cls + '"></span>';
+function message(t) {
+  $("#toast").textContent = t;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($("#toast").textContent = ""), 3400);
+}
 function save() {
-  try { localStorage.setItem(storageKey, JSON.stringify(notebook)); } catch {}
+  localStorage.setItem(key, JSON.stringify(s));
 }
-
-function visibleEvidence() {
-  const hidden = current.witnesses.find(entry => entry.challenge).challenge.unlock;
-  return current.evidence.filter(entry => state.challenged || entry.id !== hidden);
+function popup(html) {
+  dlg.innerHTML = btn("✕", "dlg.close()", "close") + html;
+  dlg.showModal();
+  dlg.scrollTop = 0;
 }
-
-function renderDirectory(id, group) {
-  const list = byId(id);
-  list.replaceChildren();
-  for (const entry of group) {
-    const button = document.createElement('button');
-    button.className = 'item';
-    button.type = 'button';
-    button.dataset.entry = entry.id;
-    button.innerHTML = '<span aria-hidden="true">' + entry.mark + '</span><span><strong>' + entry.title +
-      '</strong><small>' + entry.subtitle + '</small></span><span class="item-status"></span>';
-    button.addEventListener('click', () => openEntry(entry));
-    list.append(button);
-  }
+dlg.onclose = () => {
+  track.pause();
+  seq++;
+};
+function screen(html, nav = true) {
+  seq++;
+  track.pause();
+  dlg.close();
+  main.innerHTML = html;
+  window.scrollTo(0, 0);
+  document.body.className = "";
+  foot.innerHTML = nav
+    ? btn("Search · " + s.found.length + "/4", "search()") +
+      btn("Witnesses · " + s.met.length + "/3", "interview()") +
+      btn("Evidence board", "board()") +
+      btn("Verdict", "verdict()", "primary")
+    : "";
 }
-
-function renderCases() {
-  const nav = byId('case-select');
-  nav.replaceChildren();
-  for (const mystery of cases) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = mystery.title;
-    button.disabled = mystery.id === 'signal' && !notebook.secondUnlocked;
-    button.setAttribute('aria-current', String(current === mystery));
-    if (button.disabled || notebook[mystery.id].solved) {
-      const label = document.createElement('span');
-      label.className = 'case-locked';
-      label.textContent = button.disabled ? 'Unlock by solving the first case' : 'Case closed';
-      button.append(label);
-    }
-    button.addEventListener('click', () => {
-      notebook.active = mystery.id;
-      loadCase(mystery);
-      nav.querySelector('[aria-current="true"]').focus();
-      save();
-    });
-    nav.append(button);
-  }
+function home() {
+  stage.className = "";
+  const resume = localStorage.dcLast;
+  screen(
+    "<div class=hero><small>Meridian Observatory &nbsp; / &nbsp; Director’s Cut</small><h1>After<br><em>Hours.</em></h1><p>Every witness has a story. Only the evidence knows the truth.</p><div class=menu>" +
+      (resume && !JSON.parse(localStorage[resume]).end
+        ? btn(
+            "Continue investigation →",
+            "start(" + resume.slice(3) + ")",
+            "primary",
+          )
+        : "") +
+      [
+        "The Vanishing Lens",
+        "The Midnight Signal",
+        "The Glass Archive",
+        "Daily mystery",
+      ]
+        .map((v, i) =>
+          btn(
+            v +
+              "<small>" +
+              (i === 3
+                ? new Date().toISOString().slice(5, 10) + " UTC"
+                : i === 2
+                  ? "Remix ↻"
+                  : "File 0" + (i + 1)) +
+              "</small>",
+            "start(" + i + ")",
+            !i && (!resume || JSON.parse(localStorage[resume]).end)
+              ? "primary"
+              : "",
+          ),
+        )
+        .join("") +
+      "</div></div>",
+    false,
+  );
 }
-
-function renderProgress() {
-  const interviewed = current.witnesses.filter(entry => state.read.includes(entry.id)).length;
-  const inspected = visibleEvidence().filter(entry => state.read.includes(entry.id)).length;
-  byId('progress').textContent = state.solved ? 'Case closed' :
-    interviewed + '/3 interviewed · ' + inspected + '/' + visibleEvidence().length + ' inspected';
-  for (const button of document.querySelectorAll('.item')) {
-    const id = button.dataset.entry;
-    button.setAttribute('aria-pressed', String(state.active === id));
-    button.querySelector('.item-status').textContent = state.pinned.includes(id) ? 'Pinned'
-      : state.read.includes(id) ? 'Read' : '';
-  }
-  submit.disabled = state.solved || interviewed < current.witnesses.length || !state.challenged || state.pinned.length < 2;
-  byId('verdict-hint').textContent = state.solved ? 'Case solved.' :
-    interviewed < current.witnesses.length ? 'Interview all three witnesses before submitting.' :
-    !state.challenged ? 'Bring a record that contradicts Mara’s assumption back to her.' :
-    state.pinned.length < 2 ? 'Pin at least two evidence records.' : 'Ready to submit a verdict.';
-  byId('pins').replaceChildren(...visibleEvidence().filter(entry => state.pinned.includes(entry.id)).map(entry => {
-    const pin = document.createElement('span');
-    pin.textContent = entry.title;
-    return pin;
-  }));
-}
-
-function openEntry(entry) {
-  state.active = entry.id;
-  if (!state.read.includes(entry.id)) state.read.push(entry.id);
-  renderDossier();
-  renderProgress();
+function start(mode, reset = false) {
+  key = "dc-" + mode;
+  s = JSON.parse(localStorage[key] || "null");
+  if (reset || !s || (mode === 3 && s.seed !== today()))
+    s = {
+      mode,
+      seed:
+        mode === 3
+          ? today()
+          : mode === 2
+            ? ((s?.seed ?? Math.floor(Math.random() * 27)) + 1) % 27
+            : mode,
+      found: [],
+      met: [],
+      asked: {},
+      room: 0,
+      links: [],
+      miss: 0,
+      hints: 0,
+    };
+  localStorage.dcLast = key;
   save();
-  dossier.querySelector('h3').focus();
+  c = cases[mode] || nightly(s.seed);
+  if (mode >= 2) c.witnesses.sort((a, b) => a.title.localeCompare(b.title));
+  pick = -1;
+  if (s.end) return ending();
+  search();
+  popup(
+    "<small>Incident report &nbsp; / &nbsp; " +
+      c.time +
+      "</small><h2>" +
+      c.title +
+      "</h2><p>" +
+      c.premise +
+      "</p><p>" +
+      c.briefing +
+      "</p><p>Search the glowing marks, then connect a record to a witness on the evidence board.</p>" +
+      btn("Investigate →", "dlg.close()", "primary") +
+      " " +
+      btn("Restart", "restart()"),
+  );
+  speak("briefing-" + c.id + ".mp3");
 }
-
-function renderDossier() {
-  const entry = [...current.witnesses, ...visibleEvidence()].find(item => item.id === state.active);
-  if (!entry) {
-    dossier.innerHTML = '<p class="file-type">Case briefing</p><h3 tabindex="-1">' +
-      current.title + '</h3><p>' + current.briefing + '</p><p class="briefing-audio">Listen to the briefing</p><audio controls preload="none" src="briefing-' +
-      current.id + '.mp3" aria-label="Listen to the case briefing"></audio>';
-    return;
-  }
-  const isRecord = !entry.topics;
-  dossier.innerHTML = '<p class="file-type">' + (isRecord ? 'Record ' + entry.mark : 'Interview') +
-    ' · ' + entry.subtitle + '</p><h3 tabindex="-1">' + entry.title + '</h3><blockquote>' + entry.account +
-    '</blockquote>' + (isRecord ? '<p>' + entry.detail + '</p><button type="button" class="pin"></button>' : '');
-  if (!isRecord) {
-    renderInterview(entry);
-    if (entry.challenge) renderChallenge(entry.challenge);
-    return;
-  }
-  const pin = dossier.querySelector('.pin');
-  const update = () => {
-    const pinned = state.pinned.includes(entry.id);
-    pin.setAttribute('aria-pressed', String(pinned));
-    pin.textContent = pinned ? 'Unpin evidence' : 'Pin evidence';
-  };
-  update();
-  pin.addEventListener('click', () => {
-    if (state.pinned.includes(entry.id)) state.pinned = state.pinned.filter(id => id !== entry.id);
-    else {
-      state.pinned.push(entry.id);
-      playCue([392]);
-    }
-    update();
-    if (!state.solved) result.replaceChildren();
-    renderProgress();
-    save();
+function restart() {
+  if (confirm("Reset this investigation?")) start(s.mode, true);
+}
+function locationOf(i) {
+  return ([0, 2, 1, 2][i] + s.seed) % 3;
+}
+function search(room = s.room) {
+  s.room = room;
+  save();
+  stage.className = "r" + room;
+  const points = [
+    [65, 50],
+    [24, 59],
+    [48, 65],
+    [77, 42],
+  ];
+  screen(
+    "<small>" +
+      c.title +
+      " / " +
+      c.time +
+      "</small><h2>" +
+      rooms[room] +
+      "</h2><div class=row>" +
+      rooms
+        .map((name, i) =>
+          btn(name, "search(" + i + ")", room === i ? "chosen" : ""),
+        )
+        .join("") +
+      btn("3D map", "mapView()") +
+      "</div><p>" +
+      (s.unlocked && !s.found.includes(1)
+        ? "New lead → " + rooms[locationOf(1)]
+        : s.found.length >= 3
+          ? "Compare the records with witness accounts."
+          : "Inspect the glowing marks in each room.") +
+      "</p>" +
+      points
+        .map(([x, y], i) =>
+          locationOf(i) === room && (i !== 1 || s.unlocked)
+            ? '<button aria-label="Inspect record ' +
+              (i + 1) +
+              '" class="spot ' +
+              (s.found.includes(i) ? "found" : "") +
+              '" onclick="inspect(' +
+              i +
+              ')" style="left:calc(' +
+              x +
+              "% - 25px);top:" +
+              y +
+              '%">' +
+              (s.found.includes(i) ? "✓" : "✧") +
+              "</button>"
+            : "",
+        )
+        .join(""),
+  );
+  document.body.className = "search";
+  note(140 + room * 50, 1, 0.06, room - 1);
+}
+onpointermove = (e) => {
+  document.querySelectorAll(".spot").forEach((el) => {
+    const r = el.getBoundingClientRect();
+    el.classList.toggle(
+      "lit",
+      Math.hypot(r.left + 25 - e.clientX, r.top + 25 - e.clientY) < 165,
+    );
   });
-}
-
-function renderInterview(entry) {
-  const section = document.createElement('section');
-  section.className = 'follow-up';
-  section.innerHTML = '<h4>Follow up</h4><div class="prompt-list"></div>' +
-    '<form class="question-row"><label>Ask in your own words<input name="question" maxlength="180" required autocomplete="off"></label>' +
-    '<button type="submit" class="pin interview-action">Ask</button></form>' +
-    '<label class="model-switch"><input type="checkbox"> Enable AI matching (first use downloads a model)</label>' +
-    '<div class="reply-output" role="status"></div>';
-  dossier.append(section);
-  const prompts = section.querySelector('.prompt-list');
-  const reply = section.querySelector('.reply-output');
-  const model = section.querySelector('input[type="checkbox"]');
-  model.checked = aiEnabled;
-  model.addEventListener('change', () => { aiEnabled = model.checked; });
-  let request = 0;
-  for (const topic of entry.topics) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = topic.ask;
-    button.addEventListener('click', () => {
-      request += 1;
-      delete reply.dataset.mode;
-      reply.textContent = topic.reply;
-    });
-    prompts.append(button);
+  const l = $("#light");
+  l.style.setProperty("--x", e.clientX + "px");
+  l.style.setProperty("--y", e.clientY + "px");
+};
+async function inspect(i) {
+  if (i === 1 && !s.unlocked) return;
+  if (!s.found.includes(i)) {
+    s.found.push(i);
+    save();
+    search();
+    note(660);
   }
-  section.querySelector('form').addEventListener('submit', async event => {
-    event.preventDefault();
-    const question = new FormData(event.currentTarget).get('question').trim();
-    if (!question) return;
-    const turn = ++request;
-    let topic = keywordMatch(question, entry.topics);
-    let modelUnavailable = false;
-    const useModel = model.checked;
-    delete reply.dataset.mode;
-    if (useModel) {
-      reply.textContent = 'Matching the question to this witness’s account…';
-      try {
-        topic = await modelMatch(question, entry.topics) || topic;
-      } catch {
-        modelUnavailable = true;
+  const e = c.evidence[i];
+  popup(
+    "<small>Collected / 0" +
+      (i + 1) +
+      "</small><h3>" +
+      e.title +
+      "</h3><div class=paper>" +
+      e.account +
+      '</div><div id=model></div><input aria-label="Rotate evidence" id=turn type=range min=0 max=360 value=0><p>' +
+      e.detail +
+      "</p>" +
+      btn("Evidence board", "board()", "primary") +
+      " " +
+      btn("Keep searching", "dlg.close()"),
+  );
+  const slider = $("#turn"),
+    paper = $(".paper");
+  slider.oninput = () =>
+    (paper.style.transform =
+      "rotate(" + Math.sin(slider.value * 0.01745) * 8 + "deg)");
+  try {
+    const T = await import("./three.module.min.js");
+    if (!slider.isConnected) return;
+    const r = new T.WebGLRenderer({ alpha: true, antialias: true }),
+      scene = new T.Scene(),
+      cam = new T.PerspectiveCamera(36, 3, 0.1, 50);
+    cam.position.z = 5;
+    r.setSize(420, 140, false);
+    $("#model").append(r.domElement);
+    const texture = document.createElement("canvas");
+    texture.width = 768;
+    texture.height = 340;
+    const pen = texture.getContext("2d");
+    pen.fillStyle = "#e4c994";
+    pen.fillRect(0, 0, 768, 340);
+    pen.fillStyle = "#392e22";
+    pen.font = "34px Georgia";
+    pen.fillText(e.title, 40, 75);
+    pen.font = "22px monospace";
+    pen.fillText("MERIDIAN    /    FILE 0" + (i + 1), 40, 130);
+    for (let y = 180; y < 315; y += 28) pen.fillRect(40, y, 640, 2);
+    const map = new T.CanvasTexture(texture);
+    map.colorSpace = T.SRGBColorSpace;
+    const mesh = new T.Mesh(
+      new T.BoxGeometry(5.2, 2.3, 0.16),
+      new T.MeshBasicMaterial({ map }),
+    );
+    scene.add(mesh);
+    slider.oninput = () => {
+      mesh.rotation.set(-0.25, (+slider.value * Math.PI) / 180, 0.08);
+      r.render(scene, cam);
+    };
+    slider.oninput();
+    r.domElement.onpointermove = (e) => {
+      if (e.buttons) {
+        slider.value = (+slider.value + e.movementX + 360) % 360;
+        slider.oninput();
       }
-    }
-    if (turn !== request || !section.isConnected) return;
-    reply.textContent = (topic?.reply || 'I can’t add anything about that. Try a suggested follow-up.') +
-      (modelUnavailable ? ' AI matching is unavailable. Suggested questions still work.' : '');
-    reply.dataset.mode = useModel && !modelUnavailable ? 'model' : 'authored';
-  });
+    };
+    dlg.addEventListener(
+      "close",
+      () => {
+        map.dispose();
+        mesh.material.dispose();
+        mesh.geometry.dispose();
+        r.dispose();
+        r.forceContextLoss();
+      },
+      { once: true },
+    );
+  } catch {}
 }
-
-function renderChallenge(challenge) {
-  const section = document.createElement('section');
-  section.className = 'challenge';
-  const unlocked = current.evidence.find(entry => entry.id === challenge.unlock);
-  const inspected = visibleEvidence().filter(entry => state.read.includes(entry.id));
-  section.innerHTML = '<h4>Challenge the account</h4>' + (state.challenged
-    ? '<p>' + challenge.reply + '</p><button class="unlock" type="button">Open ' + unlocked.title.toLowerCase() + '</button>'
-    : inspected.length
-      ? '<form class="challenge-row"><label>Choose an inspected record<select name="record" required></select></label>' +
-        '<button class="pin interview-action" type="submit">Present evidence</button></form><div class="challenge-output" role="status"></div>'
-      : '<p>Inspect a record before you present it to Mara.</p>');
-  dossier.append(section);
-  if (state.challenged) {
-    section.querySelector('.unlock').addEventListener('click', () => openEntry(unlocked));
-    return;
-  }
-  if (!inspected.length) return;
-  const select = section.querySelector('select');
-  select.add(new Option('Choose a record', ''));
-  for (const entry of inspected) select.add(new Option(entry.title, entry.id));
-  section.querySelector('form').addEventListener('submit', event => {
-    event.preventDefault();
-    if (select.value !== challenge.evidence) {
-      section.querySelector('.challenge-output').textContent = 'That record doesn’t challenge my assumption. What does it actually show?';
-      return;
-    }
-    state.challenged = true;
-    playCue([330, 440, 587]);
-    renderDirectory('evidence', visibleEvidence());
-    renderDossier();
-    renderProgress();
+function interview() {
+  screen(
+    "<section class=panel><small>Statements / " +
+      c.time +
+      "</small><h2>Witnesses</h2><div class=grid>" +
+      c.witnesses
+        .map((w, i) =>
+          btn(
+            face(w) +
+              w.title +
+              "<br><small>" +
+              w.subtitle +
+              (s.met.includes(i) ? " ✓" : "") +
+              "</small>",
+            "talk(" + i + ")",
+          ),
+        )
+        .join("") +
+      "</div></section>",
+  );
+}
+function talk(i) {
+  const w = c.witnesses[i];
+  if (!s.met.includes(i)) {
+    s.met.push(i);
     save();
-    dossier.querySelector('.unlock').focus();
-  });
-}
-
-function feedback(kind, title, body) {
-  result.dataset.kind = kind;
-  const heading = document.createElement('strong');
-  heading.textContent = title;
-  result.replaceChildren(heading, document.createTextNode(' ' + body));
-}
-
-function showSolution() {
-  feedback('solved', 'Case closed.', current.solution);
-  if (current.id === 'lens') {
-    const next = document.createElement('button');
-    next.type = 'button';
-    next.className = 'unlock next-case';
-    next.textContent = 'Open The Midnight Signal';
-    next.addEventListener('click', () => {
-      notebook.active = 'signal';
-      loadCase(cases[1]);
-      save();
-      byId('case-select').querySelector('[aria-current="true"]').focus();
-    });
-    result.append(next);
+    foot.children[1].textContent = "Witnesses · " + s.met.length + "/3";
   }
+  const line = s.unlocked && w.challenge ? w.challenge.reply : w.account;
+  popup(
+    face(w, "speaking") +
+      "<small>" +
+      w.subtitle +
+      "</small><h3>" +
+      w.title +
+      "</h3><blockquote id=line>" +
+      line +
+      '</blockquote><div style="clear:both" class=row>' +
+      w.topics
+        .map((t, j) => btn(t.ask, "reply(" + i + "," + j + ")"))
+        .join("") +
+      '</div><form><input maxlength=200 required placeholder="Ask your own question…" aria-label="Question"><button>Ask</button></form><label><input id=ai type=checkbox ' +
+      (localStorage.dcAI === "yes" ? "checked" : "") +
+      "> Local AI · first use downloads a model</label>" +
+      (cloud
+        ? "<br><label><input id=gem type=checkbox> Send question and topics to Gemini</label>"
+        : "") +
+      "<p id=history></p>" +
+      btn("Present evidence →", "board()", "primary"),
+  );
+  readLine(w, line);
+  historyFor(i);
+  $("#ai").onchange = (e) =>
+    (localStorage.dcAI = e.target.checked ? "yes" : "no");
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const q = $("form input").value,
+      token = ++seq;
+    let topic = keywordMatch(q, w.topics);
+    if ($("#gem")?.checked) {
+      $("#line").textContent = "Matching the question…";
+      try {
+        const result = await fetch("/topic", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: q,
+            topics: w.topics.map((t) => t.ask),
+          }),
+          signal: AbortSignal.timeout(7000),
+        });
+        if (result.ok) topic = w.topics[await result.text()] || topic;
+      } catch {}
+      if (token !== seq || !dlg.open) return;
+    } else if ($("#ai").checked) {
+      $("#line").textContent = "Checking locally…";
+      try {
+        topic =
+          (await Promise.race([
+            modelMatch(q, w.topics),
+            new Promise((r) => setTimeout(r, 7000)),
+          ])) || topic;
+      } catch {}
+      if (token !== seq || !dlg.open) return;
+    }
+    if (topic) reply(i, w.topics.indexOf(topic));
+    else {
+      $("#line").textContent = reaction(w, 2);
+      readLine(w, reaction(w, 2));
+    }
+  };
 }
-
-function fillSelect(control, choices, value) {
-  control.replaceChildren(new Option('Choose an answer', ''),
-    ...choices.map(([id, name]) => new Option(name, id)));
-  control.value = choices.some(([id]) => id === value) ? value : '';
-  control.disabled = state.solved;
+function historyFor(i) {
+  $("#history").textContent = (s.asked[i] || [])
+    .map((j) => "✓ " + c.witnesses[i].topics[j].ask)
+    .join("  ");
 }
-
-function loadCase(mystery) {
-  current = mystery;
-  state = notebook[current.id];
-  byId('case-id').textContent = current.title.toUpperCase();
-  byId('case-time').textContent = current.time;
-  byId('case-time').dateTime = current.time;
-  byId('case-title').innerHTML = current.heading[0] + '<br><em>' + current.heading[1] + '</em>';
-  byId('premise').textContent = current.premise;
-  byId('suspect-label').textContent = current.question[0];
-  byId('motive-label').textContent = current.question[1];
-  fillSelect(suspect, current.witnesses.map(entry => [entry.id, entry.title]), state.suspect);
-  fillSelect(motive, current.motives, state.motive);
-  renderCases();
-  renderDirectory('witnesses', current.witnesses);
-  renderDirectory('evidence', visibleEvidence());
-  renderDossier();
-  renderProgress();
-  result.replaceChildren();
-  if (state.solved) showSolution();
-  document.dispatchEvent(new CustomEvent('casechange', {detail: current.id}));
-}
-
-form.addEventListener('change', () => {
-  state.suspect = suspect.value;
-  state.motive = motive.value;
-  if (!state.solved) result.replaceChildren();
+function reply(i, j) {
+  seq++;
+  const w = c.witnesses[i],
+    a = (s.asked[i] ??= []),
+    t = w.topics[j].reply;
+  const repeat = a.includes(j);
+  $("#line").textContent = (repeat ? reaction(w, 1) + " " : "") + t;
+  if (!a.includes(j)) a.push(j);
   save();
-});
-form.addEventListener('submit', event => {
-  event.preventDefault();
-  if (submit.disabled || !form.reportValidity()) return;
-  if (suspect.value !== current.answer[0] || motive.value !== current.answer[1]) {
-    feedback('retry', 'The verdict doesn’t fit the records.', 'Look for one record that names the person and another that explains why they acted.');
-  } else if (!current.proof.every(id => state.pinned.includes(id))) {
-    feedback('retry', 'Your case needs stronger evidence.', 'Pin the records that directly support who acted and why.');
-  } else {
-    state.solved = true;
-    if (current.id === 'lens') notebook.secondUnlocked = true;
-    suspect.disabled = true;
-    motive.disabled = true;
-    renderCases();
-    renderProgress();
-    showSolution();
-    save();
-    playCue([392, 523, 659, 784]);
-  }
-  result.focus();
-});
-
-byId('reset').addEventListener('click', () => {
-  if (state.read.length && !window.confirm('Restart the case and clear its progress?')) return;
-  notebook[current.id] = fresh();
-  loadCase(current);
-  save();
-});
-
-let aiEnabled = false;
-let modelPromise;
-const vectors = new WeakMap();
+  historyFor(i);
+  if (repeat && enabled) {
+    readLine(w, reaction(w, 1));
+    track.onended = () => readLine(w, t);
+  } else readLine(w, t);
+}
 function keywordMatch(question, topics) {
   const words = new Set(question.toLowerCase().match(/[a-z]+/g));
-  const [first, second] = topics.map(topic => topic.keys.filter(word => words.has(word)).length);
+  const [first, second] = topics.map(
+    (topic) => topic.keys.filter((word) => words.has(word)).length,
+  );
   return first === second ? undefined : topics[first > second ? 0 : 1];
 }
 async function loadModel() {
-  const {env, pipeline} = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+  const { env, pipeline } =
+    await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
   env.allowLocalModels = false;
   env.backends.onnx.wasm.numThreads = 1;
-  return pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', {device: 'wasm', dtype: 'q8'});
+  return pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
+    device: "wasm",
+    dtype: "q8",
+  });
 }
 async function modelMatch(question, topics) {
-  modelPromise ||= loadModel().catch(error => {
+  modelPromise ||= loadModel().catch((error) => {
     modelPromise = undefined;
     throw error;
   });
   const embed = await modelPromise;
-  const options = {pooling: 'mean', normalize: true};
-  if (!vectors.has(topics)) vectors.set(topics, (await embed(topics.map(topic => topic.ask), options)).tolist());
+  const options = { pooling: "mean", normalize: true };
+  if (!vectors.has(topics))
+    vectors.set(
+      topics,
+      (
+        await embed(
+          topics.map((topic) => topic.ask),
+          options,
+        )
+      ).tolist(),
+    );
   const vector = (await embed(question, options)).tolist()[0];
-  const scores = vectors.get(topics).map((candidate, index) => ({
-    index, score: candidate.reduce((sum, value, dim) => sum + value * vector[dim], 0)
-  })).sort((a, b) => b.score - a.score);
-  if (scores[0].score >= .55 && scores[0].score - scores[1].score >= .09) return topics[scores[0].index];
+  const scores = vectors
+    .get(topics)
+    .map((candidate, index) => ({
+      index,
+      score: candidate.reduce(
+        (sum, value, dim) => sum + value * vector[dim],
+        0,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score);
+  if (scores[0].score >= 0.55 && scores[0].score - scores[1].score >= 0.09)
+    return topics[scores[0].index];
 }
 
-const sound = byId('sound');
-let soundContext;
-function updateSound() {
-  sound.setAttribute('aria-pressed', String(notebook.sound));
-  sound.textContent = 'Sound ' + (notebook.sound ? 'on' : 'off');
+function board() {
+  screen(
+    "<section class=panel><small>Investigation / " +
+      c.title +
+      "</small><h2>Evidence board</h2><p>" +
+      (s.unlocked
+        ? "Lead unlocked · " +
+          c.evidence[1].title +
+          " in " +
+          rooms[locationOf(1)]
+        : "Drag a record to a witness, or tap a record and then a portrait.") +
+      "</p><div class=board><div class=stack>" +
+      (s.found
+        .map(
+          (i) =>
+            '<button class="paper ' +
+            (pick === i ? "chosen" : "") +
+            '" draggable=true ondragstart="pick=' +
+            i +
+            ";event.dataTransfer.setData('text/plain','" +
+            i +
+            "')\" id=e" +
+            i +
+            ' onclick="choose(' +
+            i +
+            ')">' +
+            c.evidence[i].title +
+            "</button>",
+        )
+        .join("") || btn("Find records", "search()")) +
+      "</div><div class=stack>" +
+      c.witnesses
+        .map(
+          (w, j) =>
+            "<button id=w" +
+            j +
+            ' ondragover="event.preventDefault()" ondrop="event.preventDefault();connect(' +
+            j +
+            ')" onclick="connect(' +
+            j +
+            ')">' +
+            face(w) +
+            w.title +
+            "<br><small>" +
+            (s.met.includes(j) ? "Interviewed" : "Talk") +
+            "</small></button>",
+        )
+        .join("") +
+      "</div><svg></svg></div><div id=detail></div>" +
+      btn("Get a hint", "hint()") +
+      "</section>",
+  );
+  draw();
+  if (pick >= 0) detail();
 }
-sound.addEventListener('click', () => {
-  notebook.sound = !notebook.sound;
-  updateSound();
+function draw() {
+  const svg = $("svg");
+  if (!svg) return;
+  const box = svg.getBoundingClientRect();
+  svg.innerHTML = s.links
+    .map(([i, j]) => {
+      const a = $("#e" + i).getBoundingClientRect(),
+        b = $("#w" + j).getBoundingClientRect();
+      const x = a.right - box.left,
+        y = a.top + a.height / 2 - box.top,
+        u = b.left - box.left,
+        v = b.top + b.height / 2 - box.top;
+      return (
+        '<path d="M' +
+        x +
+        " " +
+        y +
+        " Q" +
+        (x + u) / 2 +
+        " " +
+        ((y + v) / 2 + 20) +
+        " " +
+        u +
+        " " +
+        v +
+        '" stroke="#ff5649" stroke-width="3" fill="none"/>' +
+        [
+          [x, y],
+          [u, v],
+        ]
+          .map(
+            ([cx, cy]) =>
+              '<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#ff5649"/>',
+          )
+          .join("")
+      );
+    })
+    .join("");
+}
+onresize = draw;
+function choose(i) {
+  pick = pick === i ? -1 : i;
+  board();
+}
+function detail() {
+  $("#detail").innerHTML = "<p>" + c.evidence[pick].account + "</p>";
+}
+function connect(j) {
+  if (pick < 0) return talk(j);
+  const w = c.witnesses[j],
+    i = pick;
+  if (!s.met.includes(j)) {
+    talk(j);
+    return;
+  }
+  pick = -1;
+  const hit = w.challenge?.evidence === c.evidence[i].id;
+  if (!s.links.some(([a, b]) => a === i && b === j)) s.links.push([i, j]);
+  if (hit) s.unlocked = true;
+  else s.miss++;
   save();
-  playCue([440, 587]);
-});
-async function playCue(notes) {
-  if (!notebook.sound || !window.AudioContext) return;
+  board();
+  const line = hit ? w.challenge.reply : reaction(w, 0);
+  note(hit ? 550 : 120);
+  readLine(w, line);
+  popup(
+    face(w, "speaking") +
+      "<small>" +
+      (hit ? "Contradiction found" : "Statement stands") +
+      "</small><h3>" +
+      w.title +
+      "</h3><blockquote>" +
+      line +
+      '</blockquote><div style="clear:both">' +
+      (hit
+        ? btn(
+            "Search " + rooms[locationOf(1)] + " →",
+            "search(" + locationOf(1) + ")",
+            "primary",
+          )
+        : btn("Try another connection", "dlg.close()")) +
+      "</div>",
+  );
+}
+function hint() {
+  s.hints++;
+  save();
+  $("#detail").textContent = s.unlocked
+    ? "Use the record you unlocked and the record that explains the motive."
+    : "Compare " +
+      c.evidence[0].title +
+      " in " +
+      rooms[locationOf(0)] +
+      " with " +
+      c.witnesses.find((w) => w.challenge).title +
+      "’s account.";
+}
+function verdict() {
+  const select = (name, opts) =>
+    "<label>" +
+    name +
+    '<select required><option value="">Choose…</option>' +
+    opts
+      .map(([id, title]) => '<option value="' + id + '">' + title + "</option>")
+      .join("") +
+    "</select></label>";
+  if (!s.unlocked || s.met.length < 3 || s.found.length < 4) {
+    popup(
+      "<h3>Before you file</h3><p>Collect all four records, interview all three witnesses and resolve a contradiction.</p>" +
+        btn("Review board", "board()"),
+    );
+    return;
+  }
+  const records = s.found.map((i) => [c.evidence[i].id, c.evidence[i].title]);
+  screen(
+    "<section class=panel><small>Final report</small><h2>" +
+      c.title +
+      '</h2><form style="display:block">' +
+      select(
+        c.question[0],
+        c.witnesses.map((w) => [w.id, w.title]),
+      ) +
+      select(c.question[1], c.motives) +
+      select("Proof A", records) +
+      select("Proof B", records) +
+      btn("File verdict", "void 0", "primary") +
+      "</form></section>",
+  );
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    const [a, b, d, f] = [...document.querySelectorAll("select")].map(
+      (x) => x.value,
+    );
+    if (d === f) return message("Choose two different records.");
+    const correct = a === c.answer[0] && b === c.answer[1],
+      proof = c.proof.every((x) => [d, f].includes(x));
+    if (correct && proof) {
+      s.end = "solved";
+      save();
+      ending();
+      return;
+    }
+    s.miss++;
+    save();
+    popup(
+      "<h3>" +
+        (correct ? "Insufficient proof" : "Conflicting testimony") +
+        "</h3><p>" +
+        (correct
+          ? "Which two records establish both identity and motive?"
+          : "Your account conflicts with the records. Reconsider who acted and why.") +
+        "</p>" +
+        btn("Revise", "dlg.close()", "primary") +
+        " " +
+        btn("Close unsolved", "s.end='cold';save();ending()"),
+    );
+  };
+}
+function ending() {
+  const solved = s.end === "solved",
+    score = Math.max(0, 100 - s.hints * 10 - s.miss * 5);
+  screen(
+    "<div class=hero><small>" +
+      (solved
+        ? "Case solved · " +
+          score +
+          "/100 · " +
+          (score >= 90
+            ? "Chief inspector"
+            : score >= 70
+              ? "Detective"
+              : "Investigator")
+        : "Cold case") +
+      "</small><h2>" +
+      c.title +
+      "</h2><div id=reel></div></div>",
+    false,
+  );
+  const frames = solved
+    ? [
+        ...(s.mode === 1 ? [0, 2, 1, 3] : [2, 0, 1]).map((i) => [
+          locationOf(i),
+          c.evidence[i].account,
+        ]),
+        [0, c.solution],
+      ]
+    : [[0, "The report was withdrawn. The case remains open."]];
+  const token = seq;
+  function frame(n) {
+    if (token !== seq) return;
+    stage.className = "r" + frames[n][0];
+    note([196, 247, 294, 392, 494][n], 3);
+    const last = n === frames.length - 1;
+    $("#reel").innerHTML =
+      "<div class=panel><small>Reconstruction / 0" +
+      (n + 1) +
+      "</small><p>" +
+      frames[n][1] +
+      "</p>" +
+      (last
+        ? btn(
+            s.mode === 2 ? "New variation" : "Replay",
+            "start(" + s.mode + ",true)",
+            "primary",
+          ) +
+          " " +
+          btn("Case files", "home()")
+        : btn("Skip →", "finishReel()")) +
+      "</div>";
+    if (!last) setTimeout(() => frame(n + 1), 4400);
+  }
+  window.finishReel = () => {
+    frame(frames.length - 1);
+    seq++;
+  };
+  frame(0);
+}
+home();
+async function mapView() {
+  popup(
+    "<small>Meridian Observatory</small><h3>Choose a room</h3><div id=plan></div><div class=row>" +
+      rooms
+        .map((name, i) =>
+          btn(name, "search(" + i + ")", s.room === i ? "chosen" : ""),
+        )
+        .join("") +
+      "</div>",
+  );
   try {
-    soundContext ||= new AudioContext();
-    await soundContext.resume();
-    const start = soundContext.currentTime;
-    notes.forEach((frequency, index) => {
-      const time = start + index * .095;
-      const tone = soundContext.createOscillator();
-      const gain = soundContext.createGain();
-      tone.type = 'sine';
-      tone.frequency.value = frequency;
-      gain.gain.setValueAtTime(.001, time);
-      gain.gain.exponentialRampToValueAtTime(.055, time + .025);
-      gain.gain.exponentialRampToValueAtTime(.001, time + .23);
-      tone.connect(gain).connect(soundContext.destination);
-      tone.start(time);
-      tone.stop(time + .235);
-    });
+    const { plan } = await import("./plan.js");
+    if ($("#plan")) plan($("#plan"), s.room, search);
   } catch {
-    // Audio is optional.
+    if ($("#plan")) $("#plan").hidden = true;
   }
 }
-updateSound();
-loadCase(current);

@@ -1,27 +1,17 @@
-# After Hours · The Vanishing Lens
+# After Hours — Director’s Cut
 
-An original browser mystery set at Meridian Observatory. Confront a witness with a record, follow the lead they reveal, and prove your verdict with evidence. Solving **The Vanishing Lens** opens **The Midnight Signal**, where two conflicting accounts can both be true.
+Start with python3 serve.py and open http://127.0.0.1:8798/ in a modern browser. Sound is opt-in. Case progress stays in that browser. This is a separate preview.
 
-[Play After Hours](https://hildaposada.github.io/after-hours/)
+Search three illustrated rooms with the pointer. On touch screens the marks are always visible. Inspect records, talk to every witness and connect a record to a portrait by dragging or selecting each in turn. A valid challenge opens a fourth record. File your verdict with two pieces of proof. Wrong verdicts can be revised or closed unsolved. Hints cost ten points and missed connections or verdicts cost five.
 
-## Run locally
+The Glass Archive has nine identity/motive combinations. The UTC daily file uses a shared seed. The two original mysteries retain their established solutions. The board, model viewer and 3D room selector work alongside ordinary buttons. Reduced motion follows the browser preference.
 
-From this directory, run `python3 -m http.server 8788 --bind 127.0.0.1` and open [localhost:8788](http://127.0.0.1:8788/). Interview all three witnesses, present an inspected record to Mara, then pin the two records that support your verdict. The browser saves progress separately for each case.
+## Interviews
 
-Suggested questions and typed keyword matching work without an account or API key. Players can enable semantic matching in an interview. The first use downloads a model and the browser processes each question locally. Both matching methods choose among authored replies. Revealing the hidden record requires presenting the right evidence.
+Typed questions match authored topics. Optional Transformers.js 3.8.1 downloads Xenova/all-MiniLM-L6-v2 on demand and computes similarity in the browser. Replies are fixed to avoid inventing testimony. Repeated topics and confronted witnesses are remembered. No key is needed. For optional cloud topic selection only, serve.py reads GEMINI_API_KEY and AFTER_HOURS_MODEL from the environment. With both configured the player can explicitly opt in per interview to send their question and two candidate topics to Gemini. No provider key is included. Keep the server local.
 
-## AI tools and models
+## Verification and credits
 
-| Tool | What it did |
-| --- | --- |
-| OpenAI Codex | Designed and implemented the deduction loop, authored and checked witness and evidence text, and wrote the automated playthrough. |
-| Claude Code | Reviewed the interview mechanic for fairness. Its review informed the confidence threshold and the checks for premature clue disclosure. |
-| OpenAI ImageGen | Generated the original Meridian Observatory artwork. |
-| [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M), `am_michael` | Narrated the walkthrough video and the two optional case briefings. The repository ships the rendered audio. |
-| [Transformers.js 3.8.1](https://github.com/huggingface/transformers.js) and [MiniLM](https://huggingface.co/Xenova/all-MiniLM-L6-v2) | Run optional browser-side semantic matching. The Apache 2.0 model maps open-ended questions to authored topics. |
+With Playwright and Chrome installed, run node test.cjs and node variations.cjs while the server is running. They use isolated browser profiles. The first walks through the interface. The second checks all nine archive combinations. The automated tests do not replace human playtesting.
 
-The [three.js](https://github.com/mrdoob/three.js) floor plan is loaded on demand. The Web Audio API synthesizes optional confirmation cues. Both case briefings have on-screen text.
-
-## Browser playtest
-
-With Google Chrome installed and the local server running, run `npm install --no-save --no-package-lock playwright@1.59.0` and `node playtest.cjs`. The Playwright bot solves both cases and checks incorrect challenges, insufficient proof, saves, restart, AI download failure, mobile width, and Chrome DevTools Protocol diagnostics.
+OpenAI Codex wrote the game and tests. Original observatory art and new room and portrait illustrations were made with OpenAI ImageGen. Kokoro-82M v1.0 rendered narration (am_michael), Mara (af_heart), Eli (am_fenrir), and Nora (af_bella). Web Audio generates the score and ambience. Three.js 0.181.2 is bundled with its MIT license. The original After Hours interview design was reviewed with Claude Code. No independent review of this cut has been conducted.
