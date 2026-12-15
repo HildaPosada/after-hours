@@ -4,7 +4,7 @@ const { chromium } = require("playwright"),
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const page = await browser.newPage({ reducedMotion: "reduce" });
-    await page.goto("http://127.0.0.1:8798/");
+    await page.goto("http://127.0.0.1:8809/");
     const results = await page.evaluate(() => {
       const combos = new Set();
       for (let seed = 0; seed < 9; seed++) {

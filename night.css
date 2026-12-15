@@ -1,0 +1,27 @@
+#stage{scale:1.045;translate:var(--px,0px) var(--py,0px);transition:translate .7s ease-out,background-position .55s ease-out}
+#stage::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 73% 58%,#ffad5145,transparent 27%);animation:glow 5s ease infinite}
+@keyframes glow{50%{opacity:.15}}
+body.search #stage{animation:arrive .75s ease-out}
+@keyframes arrive{from{filter:brightness(.28);scale:1.11}}
+#dust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+dialog:has(.question){width:min(790px,95vw);padding:28px;border-top:3px solid var(--gold)}
+.question{display:grid;grid-template-columns:160px 1fr;align-items:center;gap:24px;margin-bottom:18px}
+.question .speaking{width:100%;margin:0}
+.speaking{position:relative;overflow:hidden}
+.speaking:after{content:"";position:absolute;inset:0;background:url(tense.jpg) 0 center/300% 100%;opacity:0;transition:opacity .24s}
+.eli.speaking:after{background-position:center}.nora.speaking:after{background-position:right}
+.speaking.tense:after{opacity:1}
+.question h3{font-size:36px;margin:8px 0}
+#trust,#source{color:#a0dbc9}
+#history{font:14px system-ui;color:#c6d4d2;margin:12px 0}
+#history:empty{margin:6px}
+.question~.row button{padding:10px 12px}
+#model{background:#05131766;margin-top:12px;border:1px solid #f2c58833}
+#model canvas{cursor:grab}#model canvas:active{cursor:grabbing}
+.board path{stroke-dasharray:800;animation:thread .7s ease}
+@keyframes thread{from{stroke-dashoffset:800}}
+.board button.dragtarget{outline:2px solid var(--gold);background:#47301e}
+#thread{position:fixed;inset:0;z-index:5}
+@media(min-width:700px){.grid .portrait{max-height:36vh;width:auto;margin:auto auto 10px}.panel:has(.grid){padding:25px}}
+@media(max-width:650px){.question{grid-template-columns:82px 1fr;gap:12px}.question h3{font-size:24px}.question blockquote{font-size:16px}.question small{font-size:10px}dialog:has(.question){padding:14px}.question~.row{gap:5px}.question~.row button{font-size:12px;padding:7px}}
+@media(prefers-reduced-motion:reduce){#stage{translate:none}*{animation:none!important;transition:none!important}}

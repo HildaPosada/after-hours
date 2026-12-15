@@ -1,17 +1,19 @@
-# After Hours — Director’s Cut
+# After Hours — Nightfall
 
-Start with python3 serve.py and open http://127.0.0.1:8798/ in a modern browser. Sound is opt-in. Case progress stays in that browser. This is a separate preview.
+For local testing serve this folder with python3 -m http.server 8809 --bind 127.0.0.1 and open http://127.0.0.1:8809/. Sound is optional. Play at https://hildaposada.github.io/after-hours/
 
-Search three illustrated rooms with the pointer. On touch screens the marks are always visible. Inspect records, talk to every witness and connect a record to a portrait by dragging or selecting each in turn. A valid challenge opens a fourth record. File your verdict with two pieces of proof. Wrong verdicts can be revised or closed unsolved. Hints cost ten points and missed connections or verdicts cost five.
+Start with The Vanishing Lens. Explore by moving your pointer or tapping the marks. Rotate a record to read the reverse. Speak to every witness, then drag a record to a portrait or select them in sequence. File two pieces of proof. The Glass Archive has nine combinations of identity and motive. The daily challenge uses a UTC seed.
 
-The Glass Archive has nine identity/motive combinations. The UTC daily file uses a shared seed. The two original mysteries retain their established solutions. The board, model viewer and 3D room selector work alongside ordinary buttons. Reduced motion follows the browser preference.
+Each witness remembers their own interview in each case. Pressure changes their expression and answers. Press twice and they will refuse further factual questions until you repair trust or show the right record. Revisiting a case preserves progress on this device. Restart clears that case.
 
-## Interviews
+MiniLM matches free text to witness-specific topics and conversation intents. The model and Transformers.js download from Hugging Face and jsDelivr. Questions are processed in the browser. Direct wording and buttons work without a model. The game chooses voiced lines from authored facts and remembered actions, without generating new case facts.
 
-Typed questions match authored topics. Optional Transformers.js 3.8.1 downloads Xenova/all-MiniLM-L6-v2 on demand and computes similarity in the browser. Replies are fixed to avoid inventing testimony. Repeated topics and confronted witnesses are remembered. No key is needed. For optional cloud topic selection only, serve.py reads GEMINI_API_KEY and AFTER_HOURS_MODEL from the environment. With both configured the player can explicitly opt in per interview to send their question and two candidate topics to Gemini. No provider key is included. Keep the server local.
+## Five-player test
 
-## Verification and credits
+Open http://127.0.0.1:8809/?playtest on this Mac in the same browser for each player. Ask each person to play The Vanishing Lens for up to five minutes. Do not explain how to play. They can use Finish test whenever they want. The page resets on reload and does not change normal saves. Feedback is saved only when the player chooses to save it. No names are needed. Show the next player the fresh screen.
 
-With Playwright and Chrome installed, run node test.cjs and node variations.cjs while the server is running. They use isolated browser profiles. The first walks through the interface. The second checks all nine archive combinations. The automated tests do not replace human playtesting.
+Review http://127.0.0.1:8809/results.html in the same browser. Watch where players hesitate. Aim for four of five to find the contradiction unassisted and three to want another case. These are proposed targets, not results.
 
-OpenAI Codex wrote the game and tests. Original observatory art and new room and portrait illustrations were made with OpenAI ImageGen. Kokoro-82M v1.0 rendered narration (am_michael), Mara (af_heart), Eli (am_fenrir), and Nora (af_bella). Web Audio generates the score and ambience. Three.js 0.181.2 is bundled with its MIT license. The original After Hours interview design was reviewed with Claude Code. No independent review of this cut has been conducted.
+## Credits
+
+OpenAI Codex authored the code, mystery writing and automated tests. OpenAI ImageGen provided original scenes, portraits and alternate expressions. Kokoro-82M rendered narration (am_michael), Mara (af_heart), Eli (am_fenrir) and Nora (af_bella). Web Audio provides ambience. Three.js 0.181.2 is bundled with its MIT license. Claude Code reviewed the original investigation design. Run test.cjs, memory.cjs, variations.cjs and ai-check.cjs with Node, Playwright and Chrome while serving the local preview.

@@ -7,13 +7,13 @@ const { chromium } = require("playwright"),
   });
   try {
     const p = await b.newPage();
-    p.setDefaultTimeout(3500);
+    p.setDefaultTimeout(10000);
     const errors = [];
     p.on("pageerror", (e) => {
       console.error(e);
       errors.push(e);
     });
-    await p.goto("http://127.0.0.1:8798/");
+    await p.goto("http://127.0.0.1:8809/");
     const tap = (q) => p.locator(q).first().click(),
       run = (q) => p.evaluate(q);
     await p.waitForTimeout(1100);
@@ -32,7 +32,7 @@ const { chromium } = require("playwright"),
       for (const i of [0, 2, 3]) {
         await run("search(locationOf(" + i + "))");
         await tap('[aria-label="Inspect record ' + (i + 1) + '"]');
-        if (i === 0 && mode === 0) await p.waitForSelector("canvas");
+        if (i === 0 && mode === 0) await p.waitForSelector("#model canvas");
         await tap(".close");
       }
       await tap("footer button:nth-child(2)");

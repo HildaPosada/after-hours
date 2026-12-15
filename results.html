@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>Nightfall playtests</title><link rel=stylesheet href=style.css><main><h2>Playtest notes</h2><p>Saved in this browser on this device.</p></main><script>
+const data=JSON.parse(localStorage.nightFeedback||'[]')
+const main=document.querySelector('main')
+if(!data.length)main.append('No responses yet.')
+for(const d of data){const p=document.createElement('p');p.className='panel';p.textContent=[d.case||'Menu',d.seconds+'s',d.result,d.challenged?'Found contradiction':'No contradiction', (d.hints||0)+' hints','Play again? '+d.repeat,d.feedback].join(' • ');main.append(p)}
+</script>

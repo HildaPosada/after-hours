@@ -1,14 +1,8 @@
-let cloud = false;
-if (location.port === "8798")
-  fetch("/config")
-    .then((r) => r.text())
-    .then((v) => (cloud = v === "yes"))
-    .catch(() => {});
 function reaction(w, index) {
   return Object.keys(extra[w.id])[index];
 }
 function readLine(w, line) {
-  speak(voices[w.id][line] || extra[w.id][line]);
+  speak(voices[w.id][line] || extra[w.id][line] || moods[w.id][line]);
 }
 const $ = (q) => document.querySelector(q),
   main = $("main"),
@@ -35,7 +29,7 @@ function message(t) {
   timer = setTimeout(() => ($("#toast").textContent = ""), 3400);
 }
 function save() {
-  localStorage.setItem(key, JSON.stringify(s));
+  progress.setItem(key, JSON.stringify(s));
 }
 function popup(html) {
   dlg.innerHTML = btn("✕", "dlg.close()", "close") + html;
@@ -43,6 +37,7 @@ function popup(html) {
   dlg.scrollTop = 0;
 }
 dlg.onclose = () => {
+ if(dlg.open)return;
   track.pause();
   seq++;
 };
@@ -62,10 +57,10 @@ function screen(html, nav = true) {
 }
 function home() {
   stage.className = "";
-  const resume = localStorage.dcLast;
+  const resume = progress.dcLast;
   screen(
-    "<div class=hero><small>Meridian Observatory &nbsp; / &nbsp; Director’s Cut</small><h1>After<br><em>Hours.</em></h1><p>Every witness has a story. Only the evidence knows the truth.</p><div class=menu>" +
-      (resume && !JSON.parse(localStorage[resume]).end
+    "<div class=hero><small>Meridian Observatory &nbsp; / &nbsp; Nightfall</small><h1>After<br><em>Hours.</em></h1><p>They remember what you ask. They remember who you blame.</p><div class=menu>" +
+      (resume && !JSON.parse(progress[resume]).end
         ? btn(
             "Continue investigation →",
             "start(" + resume.slice(3) + ")",
@@ -89,7 +84,7 @@ function home() {
                   : "File 0" + (i + 1)) +
               "</small>",
             "start(" + i + ")",
-            !i && (!resume || JSON.parse(localStorage[resume]).end)
+            !i && (!resume || JSON.parse(progress[resume]).end)
               ? "primary"
               : "",
           ),
@@ -100,8 +95,9 @@ function home() {
   );
 }
 function start(mode, reset = false) {
+ if(localStorage.nfAI!=="off") modelPromise ||= loadModel().catch(()=>{modelPromise=undefined; return null});
   key = "dc-" + mode;
-  s = JSON.parse(localStorage[key] || "null");
+  s = JSON.parse(progress[key] || "null");
   if (reset || !s || (mode === 3 && s.seed !== today()))
     s = {
       mode,
@@ -119,9 +115,10 @@ function start(mode, reset = false) {
       miss: 0,
       hints: 0,
     };
-  localStorage.dcLast = key;
+  progress.dcLast = key;
   save();
   c = cases[mode] || nightly(s.seed);
+ if(localStorage.nfAI!=="off"){const w=c.witnesses[0];modelMatch(w.topics[0].ask,w.intents??=[...w.topics,...intentExamples]).catch(()=>{})}
   if (mode >= 2) c.witnesses.sort((a, b) => a.title.localeCompare(b.title));
   pick = -1;
   if (s.end) return ending();
@@ -238,7 +235,7 @@ async function inspect(i) {
       btn("Keep searching", "dlg.close()"),
   );
   const slider = $("#turn"),
-    paper = $(".paper");
+    paper = $("dialog .paper");
   slider.oninput = () =>
     (paper.style.transform =
       "rotate(" + Math.sin(slider.value * 0.01745) * 8 + "deg)");
@@ -263,19 +260,31 @@ async function inspect(i) {
     pen.font = "22px monospace";
     pen.fillText("MERIDIAN    /    FILE 0" + (i + 1), 40, 130);
     for (let y = 180; y < 315; y += 28) pen.fillRect(40, y, 640, 2);
-    const map = new T.CanvasTexture(texture);
+    const reverse=texture.cloneNode()
+ const back=reverse.getContext('2d')
+ back.fillStyle='#ffe4b5';back.fillRect(0,0,768,340)
+ back.fillStyle='#7b3025';back.font='bold 30px monospace';back.fillText('MERIDIAN   /   RECORD 0'+(i+1),42,70)
+ back.font='31px Georgia';back.fillStyle='#251a12'
+ let line='',y=145
+ for(const word of e.detail.split(' ')){if(back.measureText(line+word).width>670){back.fillText(line,42,y);line='';y+=44}line+=word+' '}
+ back.fillText(line,42,y)
+ const rear=new T.CanvasTexture(reverse);rear.colorSpace=T.SRGBColorSpace
+ const map = new T.CanvasTexture(texture);
     map.colorSpace = T.SRGBColorSpace;
     const mesh = new T.Mesh(
       new T.BoxGeometry(5.2, 2.3, 0.16),
-      new T.MeshBasicMaterial({ map }),
+      [...Array.from({length:4},()=>new T.MeshBasicMaterial({color:0x835a32})),new T.MeshBasicMaterial({map}),new T.MeshBasicMaterial({map:rear})],
     );
     scene.add(mesh);
     slider.oninput = () => {
       mesh.rotation.set(-0.25, (+slider.value * Math.PI) / 180, 0.08);
       r.render(scene, cam);
     };
-    slider.oninput();
-    r.domElement.onpointermove = (e) => {
+    slider.oninput()
+ const flip=document.createElement("button");flip.textContent="Flip record ↻"
+ flip.onclick=()=>{slider.value=+slider.value<90||+slider.value>270?180:0;slider.oninput();note(330,.25)}
+ slider.after(flip)
+ r.domElement.onpointermove = (e) => {
       if (e.buttons) {
         slider.value = (+slider.value + e.movementX + 360) % 360;
         slider.oninput();
@@ -285,7 +294,7 @@ async function inspect(i) {
       "close",
       () => {
         map.dispose();
-        mesh.material.dispose();
+        rear.dispose();mesh.material.forEach(m=>m.dispose());
         mesh.geometry.dispose();
         r.dispose();
         r.forceContextLoss();
@@ -315,97 +324,6 @@ function interview() {
       "</div></section>",
   );
 }
-function talk(i) {
-  const w = c.witnesses[i];
-  if (!s.met.includes(i)) {
-    s.met.push(i);
-    save();
-    foot.children[1].textContent = "Witnesses · " + s.met.length + "/3";
-  }
-  const line = s.unlocked && w.challenge ? w.challenge.reply : w.account;
-  popup(
-    face(w, "speaking") +
-      "<small>" +
-      w.subtitle +
-      "</small><h3>" +
-      w.title +
-      "</h3><blockquote id=line>" +
-      line +
-      '</blockquote><div style="clear:both" class=row>' +
-      w.topics
-        .map((t, j) => btn(t.ask, "reply(" + i + "," + j + ")"))
-        .join("") +
-      '</div><form><input maxlength=200 required placeholder="Ask your own question…" aria-label="Question"><button>Ask</button></form><label><input id=ai type=checkbox ' +
-      (localStorage.dcAI === "yes" ? "checked" : "") +
-      "> Local AI · first use downloads a model</label>" +
-      (cloud
-        ? "<br><label><input id=gem type=checkbox> Send question and topics to Gemini</label>"
-        : "") +
-      "<p id=history></p>" +
-      btn("Present evidence →", "board()", "primary"),
-  );
-  readLine(w, line);
-  historyFor(i);
-  $("#ai").onchange = (e) =>
-    (localStorage.dcAI = e.target.checked ? "yes" : "no");
-  $("form").onsubmit = async (e) => {
-    e.preventDefault();
-    const q = $("form input").value,
-      token = ++seq;
-    let topic = keywordMatch(q, w.topics);
-    if ($("#gem")?.checked) {
-      $("#line").textContent = "Matching the question…";
-      try {
-        const result = await fetch("/topic", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            question: q,
-            topics: w.topics.map((t) => t.ask),
-          }),
-          signal: AbortSignal.timeout(7000),
-        });
-        if (result.ok) topic = w.topics[await result.text()] || topic;
-      } catch {}
-      if (token !== seq || !dlg.open) return;
-    } else if ($("#ai").checked) {
-      $("#line").textContent = "Checking locally…";
-      try {
-        topic =
-          (await Promise.race([
-            modelMatch(q, w.topics),
-            new Promise((r) => setTimeout(r, 7000)),
-          ])) || topic;
-      } catch {}
-      if (token !== seq || !dlg.open) return;
-    }
-    if (topic) reply(i, w.topics.indexOf(topic));
-    else {
-      $("#line").textContent = reaction(w, 2);
-      readLine(w, reaction(w, 2));
-    }
-  };
-}
-function historyFor(i) {
-  $("#history").textContent = (s.asked[i] || [])
-    .map((j) => "✓ " + c.witnesses[i].topics[j].ask)
-    .join("  ");
-}
-function reply(i, j) {
-  seq++;
-  const w = c.witnesses[i],
-    a = (s.asked[i] ??= []),
-    t = w.topics[j].reply;
-  const repeat = a.includes(j);
-  $("#line").textContent = (repeat ? reaction(w, 1) + " " : "") + t;
-  if (!a.includes(j)) a.push(j);
-  save();
-  historyFor(i);
-  if (repeat && enabled) {
-    readLine(w, reaction(w, 1));
-    track.onended = () => readLine(w, t);
-  } else readLine(w, t);
-}
 function keywordMatch(question, topics) {
   const words = new Set(question.toLowerCase().match(/[a-z]+/g));
   const [first, second] = topics.map(
@@ -430,27 +348,25 @@ async function modelMatch(question, topics) {
   });
   const embed = await modelPromise;
   const options = { pooling: "mean", normalize: true };
-  if (!vectors.has(topics))
-    vectors.set(
-      topics,
-      (
-        await embed(
-          topics.map((topic) => topic.ask),
-          options,
-        )
-      ).tolist(),
-    );
-  const vector = (await embed(question, options)).tolist()[0];
-  const scores = vectors
-    .get(topics)
-    .map((candidate, index) => ({
-      index,
-      score: candidate.reduce(
-        (sum, value, dim) => sum + value * vector[dim],
-        0,
-      ),
-    }))
-    .sort((a, b) => b.score - a.score);
+  if(!vectors.has(topics)){
+ const examples=topics.flatMap((topic,i)=>{
+ const variants=[topic.ask,...(topic.reply?[topic.reply]:[])]
+ if(topic.keys?.includes("nine"))variants.push("Where were you at nine o’clock?")
+ if(i===2)variants.push("You are hiding something from me","I know you're not telling the truth")
+ if(i===3)variants.push("Forgive me for accusing you","I shouldn't have blamed you")
+ if(i===4)variants.push("I am on your side","I want to understand your perspective")
+ if(i===5)variants.push("Tell me again what happened")
+ return variants.map(text=>({text,i}))
+ })
+ const matrix=(await embed(examples.map(x=>x.text),options)).tolist()
+ vectors.set(topics,examples.map(({i},k)=>({i,v:matrix[k]})))
+ }
+ const vector=(await embed(question,options)).tolist()[0]
+ const scores=topics.map((_,index)=>({index,score:-1}))
+ for(const {i,v} of vectors.get(topics)){
+ scores[i].score=Math.max(scores[i].score,v.reduce((sum,x,d)=>sum+x*vector[d],0))
+ }
+ scores.sort((a,b)=>b.score-a.score)
   if (scores[0].score >= 0.55 && scores[0].score - scores[1].score >= 0.09)
     return topics[scores[0].index];
 }
@@ -568,11 +484,11 @@ function connect(j) {
   pick = -1;
   const hit = w.challenge?.evidence === c.evidence[i].id;
   if (!s.links.some(([a, b]) => a === i && b === j)) s.links.push([i, j]);
-  if (hit) s.unlocked = true;
+  if (hit) {s.unlocked = true;memory(j).pressure=0;}
   else s.miss++;
   save();
   board();
-  const line = hit ? w.challenge.reply : reaction(w, 0);
+  const line = hit ? w.challenge.reply : memory(j).pressure ? mood(w,1) : reaction(w, 0);
   note(hit ? 550 : 120);
   readLine(w, line);
   popup(
